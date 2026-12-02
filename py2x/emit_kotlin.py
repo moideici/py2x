@@ -260,7 +260,10 @@ class KotlinEmitter:
         return head + PRELUDE + "".join(tup_class(n) for n in tups) + "\n" + text + "\n"
 
     def emit_all(self, module):
-        self.lib_mode = not module.has_main
+        # A Python module with executable top-level statements is a script
+        # even when it has no explicit `if __name__ == "__main__"` guard.
+        # Only function/class-only modules can use Kotlin's load-time init.
+        self.lib_mode = module.entry is None
         self.classes_by_name = {c.name: c for c in module.classes}
         body = ([self.class_def(c) for c in module.classes] + [self.decl(n, t) + "\n" for n, t in module.globals]
                 + [self.func(f) for f in module.funcs])

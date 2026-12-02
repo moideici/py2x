@@ -40,5 +40,4 @@ Options : `--target {cpp,kotlin}`, `--seeds N` (voir `--help` de chaque fuzzer).
 
 ## Intégration continue
 
-`.github/workflows/tests.yml` : à chaque push et PR, tests rapides + idiomes, et les `examples/` compilés en C++ (`PY2X_COMPILE=cpp`).
-Kotlin n'est pas compilé en CI (lent) : le lancer en local avant de fusionner un changement d'émetteur ou de runtime Kotlin.
+La CI `.github/workflows/tests.yml` exécute les tests rapides et les idiomes, puis compile les exemples et tests en C++ et Kotlin/JVM sur Ubuntu. Le job Kotlin télécharge le compilateur officiel et utilise JDK 21. Les deux jobs compilés comparent leur sortie à Python.

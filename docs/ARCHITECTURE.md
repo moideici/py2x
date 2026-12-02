@@ -67,6 +67,22 @@ Les runtimes sont des **chaînes de code** embarquées dans des modules Python, 
 `check(path, target)` exécute le programme Python, convertit, compile (`g++ -std=c++20 -O1` ou `kotlinc`), exécute et compare les sorties.
 Voir [TESTING.md](TESTING.md).
 
+## Portage de projets vers Linux
+
+Le portage Linux est une fonction distincte de la transpilation Python. La commande py2x audit fournit une première analyse heuristique des références Windows dans les sources C#, Kotlin et C/C++; elle ne réécrit pas le code.
+
+Les étapes visées sont :
+
+1. Étendre l'inventaire des API natives et dépendances avec des règles par langage, en gardant les résultats liés au fichier et à la ligne.
+2. Ajouter un manifeste de portage qui distingue les dépendances disponibles sous Linux des bibliothèques à remplacer et des usages à réécrire.
+3. Ajouter des adaptateurs de traduction ciblés pour des familles d'API dont le comportement est suffisamment clair; sinon produire une suggestion explicite et conserver le code source inchangé.
+4. Ajouter des frontends C# (Roslyn), Kotlin et C/C++ (AST compilateur) seulement lorsqu'une migration syntaxique fiable est nécessaire. Ils ne doivent pas être forcés dans l'IR actuelle, qui modélise la sémantique du sous-ensemble Python.
+5. Valider chaque transformation par compilation et tests sur Linux, en plus de conserver la garantie actuelle de fidélité Python pour les cibles C++ et Kotlin.
+
+### Dépendances Linux des sorties Python
+
+Les sorties C++ et Kotlin existantes reposent sur leurs bibliothèques standard; elles n'ont actuellement pas de dépendances Linux tierces générées. La compilation et l'exécution sous Linux demandent Python pour la source/oracle, un compilateur C++20 pour C++, et un JDK plus kotlinc pour Kotlin. Les imports Python qui ne figurent pas dans SUPPORTED.md restent refusés. Une évolution devra ajouter les dépendances utilisées explicitement, détecter celles qui n'ont pas d'équivalent pour la cible, et produire les métadonnées de build correspondantes sans masquer une incompatibilité.
+
 ## Ajouter un langage cible
 
 1. Écrire `emit_<lang>.py` avec une classe d'émetteur ayant `emit(module)` qui prend l'IR et renvoie le code source.

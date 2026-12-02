@@ -1,11 +1,11 @@
-"""Bibliothèque standard supportée : fonctions et constantes de math, string, sys.
+"""Bibliothèque standard supportée : fonctions et constantes de math, os.getenv, string, sys.
 
 Chaque fonction : types d'arguments, type de retour, et le modèle de code C++ / Kotlin ({0}, {1} = arguments déjà émis).
 Types d'arguments : "num" (int ou float, promu en float), "int", "str".
 """
 import math
 
-from .types import BOOL, FLOAT, INT, NONE, STR
+from .types import BOOL, FLOAT, INT, NONE, STR, optional_of
 
 
 class Fn:
@@ -26,6 +26,7 @@ def _m(name, cpp=None, kt=None, args=M1, ret=FLOAT):
 
 
 LIB = {
+    "os.getenv": fn(["str"], optional_of(STR), "py_getenv({0})", "System.getenv({0})"),
     "math.sqrt": _m("sqrt", cpp="py_sqrt({0})", kt="pySqrt({0})"), "math.exp": _m("exp", cpp="py_exp({0})", kt="pyExp({0})"),
     "math.log10": _m("log10", cpp="py_log10({0})", kt="pyLog10({0})"), "math.log2": _m("log2", cpp="py_log2({0})", kt="pyLog2({0})"),
     "math.log1p": _m("log1p", cpp="py_log1p({0})", kt="pyLog1p({0})"), "math.expm1": _m("expm1", cpp="py_expm1({0})", kt="pyExpm1({0})"),
@@ -79,5 +80,5 @@ STRING_CONSTS = {
     "string.whitespace": " \t\n\r\x0b\x0c",
 }
 
-MODULES = {"math", "string", "sys"}
+MODULES = {"math", "os", "string", "sys"}
 IGNORED_MODULES = {"typing", "__future__", "dataclasses", "abc", "collections.abc", "enum"}

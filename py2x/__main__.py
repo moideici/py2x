@@ -34,6 +34,12 @@ def verify(path, targets, strict):
 
 
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "audit":
+        from .audit import main as audit_main
+        sys.exit(audit_main(sys.argv[2:]))
+    if len(sys.argv) > 1 and sys.argv[1] == "deps":
+        from .deps import main as deps_main
+        sys.exit(deps_main(sys.argv[2:]))
     ap = argparse.ArgumentParser(prog="py2x", description="Python typé -> C++ / Kotlin")
     ap.add_argument("file", nargs="?", help="fichier Python source")
     ap.add_argument("--to", choices=sorted(TARGETS), help="langage cible")

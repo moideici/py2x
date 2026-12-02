@@ -1,4 +1,5 @@
 """Runtime Kotlin : set (ordre d'itération EXACT de CPython 3.11 pour les entiers), deque, heapq, Counter/defaultdict/OrderedDict."""
+import sys
 
 COLLECTIONS = r'''
 // ---------- set d'entiers : reproduction de la table de hachage de CPython (setobject.c) ----------
@@ -483,7 +484,7 @@ fun pyFlavStr(d: PyFlavDict<*, *>): String {
     return when (d.mode) {
         1 -> "defaultdict(" + d.fname + ", " + body + ")"
         2 -> if (d.isEmpty()) "Counter()" else "Counter(" + d.entries.sortedByDescending { it.value as Long }.joinToString(", ", "{", "}") { pyRepr(it.key) + ": " + pyRepr(it.value) } + ")"
-        3 -> if (d.isEmpty()) "OrderedDict()" else d.entries.joinToString(", ", "OrderedDict([", "])") { "(" + pyRepr(it.key) + ", " + pyRepr(it.value) + ")" }
+        3 -> if (d.isEmpty()) "OrderedDict()" else if (PY2X_ODICT_MAPPING_REPR) d.entries.joinToString(", ", "OrderedDict({", "})") { pyRepr(it.key) + ": " + pyRepr(it.value) } else d.entries.joinToString(", ", "OrderedDict([", "])") { "(" + pyRepr(it.key) + ", " + pyRepr(it.value) + ")" }
         else -> body
     }
 }
@@ -520,3 +521,7 @@ fun <K, V> pyPopitemAt(d: MutableMap<K, V>, last: Boolean): Pair<K, V> {
     return r
 }
 '''
+
+COLLECTIONS = COLLECTIONS.replace(
+    "PY2X_ODICT_MAPPING_REPR", "true" if sys.version_info >= (3, 13) else "false"
+)

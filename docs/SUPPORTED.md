@@ -38,6 +38,10 @@ accumulate chain islice pairwise repeat`), `functools` (`reduce`, `lru_cache`, `
 choices sample shuffle`, `random.Random(seed)`), `abc`, `enum`, `dataclasses`, `typing`. Méthodes de `str`, `list`, `dict`, `set`, `deque`, `int`.
 `str.rsplit(sep, maxsplit)` et `rsplit(None, maxsplit)` sont pris en charge (blancs ASCII).
 
+Une première fonction du module os est supportée : os.getenv(name), qui produit str | None. La valeur vient de l'environnement du système hôte; les chaînes générées restent soumises à la limite ASCII décrite ci-dessous. os.environ et les autres fonctions de os ne sont pas incluses.
+
+Les instructions de niveau module sont exécutées au lancement même sans garde `if __name__ == "__main__"`; Kotlin émet alors un `main()` comme C++. Un module composé seulement de définitions n'émet pas de point d'entrée de programme.
+
 ## Limites connues
 
 Ce qui est refusé l'est explicitement (erreur avec numéro de ligne).
@@ -53,7 +57,7 @@ Ce qui est refusé l'est explicitement (erreur avec numéro de ligne).
 | Générateurs : seulement au premier niveau (pas imbriqués) ; `send()` non supporté ; une génératrice *expression* isolée refusée | |
 | `enumerate/zip/reversed/map/filter` hors d'une itération (`print(zip(a, b))`) refusés | ce sont des itérateurs en Python |
 | `with`, `yield` comme valeur, `async`, décorateurs utilisateur, métaclasses, héritage multiple, `__iter__/__next__`, `__hash__` | non encore pris en charge |
-| `re`, `json`, `datetime`, `os`, fichiers (`open`), `time`, `decimal`, `fractions`, `complex`, `bytes` | non pris en charge |
+| re, json, datetime, os (sauf getenv), fichiers (open), time, decimal, fractions, complex, bytes | non pris en charge |
 | `Any`, `Union[A, B]` (seulement `Optional`), `getattr/setattr`, `type()`, `id()`, `hash()` | typage dynamique |
 | `random.seed()` sans argument / sur `str` ; `random.getrandbits(k)` pour k > 63 | non reproductible / non supporté |
 | Sorties flottantes : formatage identique à Python, mais les fonctions transcendantes dépendent de la libm (C++) / `StrictMath` (JVM) : dernier chiffre possible | |

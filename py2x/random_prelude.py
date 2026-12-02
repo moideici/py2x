@@ -108,7 +108,7 @@ class PyRandom:
         if step == 1:
             if width > 0:
                 return start + self.randbelow(width)
-            raise ValueError(f"empty range for randrange() ({start}, {stop}, {width})")
+            raise ValueError("__PY2X_EMPTY_RANGE_MESSAGE__")
         if step > 0:
             n = (width + step - 1) // step
         elif step < 0:
@@ -220,3 +220,10 @@ def random_expovariate(lambd: float) -> float:
 def random_getrandbits(k: int) -> int:
     return py_rng.getrandbits(k)
 '''
+
+try:
+    __import__("random").Random(0).randrange(5, 5)
+except ValueError as _empty_range:
+    PRELUDE = PRELUDE.replace(
+        '"__PY2X_EMPTY_RANGE_MESSAGE__"', repr(str(_empty_range))
+    )

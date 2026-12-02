@@ -39,6 +39,14 @@ def main() -> None:
 
 Les fonctions doivent être **annotées** (paramètres et retour, `-> None` inclus) ; les variables locales sont inférées.
 
+Pour obtenir un premier inventaire des références Windows à examiner dans un projet, lance :
+
+    python -m py2x audit chemin/du/projet
+    python -m py2x audit chemin/du/projet --format json -o port-audit.json
+    python -m py2x deps examples/fib.py --to cpp --format json
+
+Cette analyse heuristique repère des API et dépendances Windows connues dans les sources C#, Kotlin et C/C++. Elle propose une direction de portage, sans modifier les fichiers ni prétendre convertir automatiquement leur comportement.
+
 ## Documentation
 
 | Document | Contenu |
@@ -49,6 +57,7 @@ Les fonctions doivent être **annotées** (paramètres et retour, `-> None` incl
 | [docs/TESTING.md](docs/TESTING.md) | Tests unitaires, corpus, fuzzers différentiels, CI |
 | [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) | Ajouter une fonctionnalité sans casser la garantie |
 | [docs/README.md](docs/README.md) | Index et statut des documents |
+| [docs/PORTING.md](docs/PORTING.md) | Audit des dépendances Windows, cible Linux et plan d'évolution |
 
 ## Garantie
 

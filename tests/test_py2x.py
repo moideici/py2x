@@ -47,10 +47,31 @@ class TestConversion(unittest.TestCase):
         src = "def f(n: int) -> int:\n    n += 1\n    return n\n"
         self.assertIn("var n = n", transpile(src, "kotlin"))
 
+    def test_module_level_kotlin_emits_program_main_without_guard(self):
+        code = transpile("value = 3\nprint(value)\n", "kotlin")
+        self.assertIn("fun main()", code)
+        self.assertNotIn("pyModuleInit", code)
+
     def test_reserved_names_mangled(self):
         src = "def f(val: int, class_: int) -> int:\n    new: int = val + class_\n    return new\n"
         self.assertIn("val_", transpile(src, "kotlin"))
         self.assertIn("new_", transpile(src, "cpp"))
+
+    def test_os_getenv_optional_cpp_and_kotlin(self):
+        src = ("import os\n"
+               "def value() -> str | None:\n"
+               "    return os.getenv('PY2X_TEST_VALUE')\n")
+        self.assertIn("py_getenv", transpile(src, "cpp"))
+        self.assertIn("std::optional<std::string>", transpile(src, "cpp"))
+        self.assertIn("System.getenv", transpile(src, "kotlin"))
+        self.assertIn("String?", transpile(src, "kotlin"))
+
+    def test_os_getenv_from_import_alias(self):
+        src = ("from os import getenv as env\n"
+               "def value() -> str | None:\n"
+               "    return env('PY2X_TEST_VALUE')\n")
+        self.assertIn("py_getenv", transpile(src, "cpp"))
+        self.assertIn("System.getenv", transpile(src, "kotlin"))
 
 
 class TestUnsupported(unittest.TestCase):
@@ -167,8 +188,11 @@ class TestUnsupported(unittest.TestCase):
     def test_and_or_on_mixed_types_in_value(self):
         self.raises("def f(a: int, b: str) -> int:\n    return a or b\n", "non booléennes")
 
-    def test_import(self):
-        self.raises("import os\n", "ligne 1")
+    def test_os_getenv_default_argument_is_not_silently_ignored(self):
+        self.raises("import os\ndef value() -> str:\n    return os.getenv('NAME', '')\n", "attend 1 argument")
+
+    def test_other_os_imports_remain_unsupported(self):
+        self.raises("import os\nos.chdir('/')\n", "os.chdir() non supporté")
 
     # Python ne convertit pas un int en float à l'affectation / au passage d'argument / au retour :
     # print(x) afficherait 3 et non 3.0. On refuse plutôt que de diverger (trouvé par le fuzzer).

@@ -3,6 +3,7 @@
 list et dict sont des POIGNÉES (shared_ptr) : copier la poignée = alias, exactement comme en Python (b = a partage la liste).
 La copie explicite (list(x), x[:], x.copy()) fabrique une nouvelle liste.
 """
+import sys
 
 PRELUDE = r'''// --- runtime py2x : reproduit la sémantique de Python ---
 #include <algorithm>
@@ -24,8 +25,16 @@ PRELUDE = r'''// --- runtime py2x : reproduit la sémantique de Python ---
 #include <utility>
 #include <vector>
 
+inline constexpr bool py2x_odict_mapping_repr = PY2X_ODICT_MAPPING_REPR;
+
 [[noreturn]] void py_throw(const char* type, const std::string& msg);  // levée d'une exception Python (définie avec la hiérarchie, en fin de runtime)
 template <class T> std::string py_repr_any(const T& x);
+
+inline std::optional<std::string> py_getenv(const std::string& name) {
+    const char* value = std::getenv(name.c_str());
+    if (value == nullptr) return std::nullopt;
+    return std::string(value);
+}
 
 // list Python : poignée partagée (alias à la copie)
 template <class T> struct PyList {
@@ -205,10 +214,15 @@ template <class K, class V> std::string py_str(const PyDict<K, V>& m) {
     if (m.p->mode == 2) { if constexpr (std::is_same<V, long long>::value) return py_counter_repr(m); }
     if (m.p->mode == 3) {
         if (m.size() == 0) return "OrderedDict()";
-        std::string o = "OrderedDict([";
+        std::string o = py2x_odict_mapping_repr ? "OrderedDict({" : "OrderedDict([";
         bool f1 = true;
-        for (const auto& kv : m) { if (!f1) o += ", "; f1 = false; o += "(" + py_repr(kv.first) + ", " + py_repr(kv.second) + ")"; }
-        return o + "])";
+        for (const auto& kv : m) {
+            if (!f1) o += ", ";
+            f1 = false;
+            if (py2x_odict_mapping_repr) o += py_repr(kv.first) + ": " + py_repr(kv.second);
+            else o += "(" + py_repr(kv.first) + ", " + py_repr(kv.second) + ")";
+        }
+        return o + (py2x_odict_mapping_repr ? "})" : "])");
     }
     std::string r = "{";
     bool first = true;
@@ -516,3 +530,7 @@ template <class T> static inline PyList<T> py_sorted(const PyList<T>& v) {
 }
 // --- fin du runtime ---
 '''
+
+PRELUDE = PRELUDE.replace(
+    "PY2X_ODICT_MAPPING_REPR", "true" if sys.version_info >= (3, 13) else "false"
+)
