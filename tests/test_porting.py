@@ -51,7 +51,7 @@ class TestPortAudit(unittest.TestCase):
     def test_json_output_is_machine_readable_and_does_not_fail_on_findings(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            (root / "source.kt").write_text('val shell = "cmd.exe"\n', encoding="utf-8")
+            (root / "source.kt").write_text('val process = ProcessBuilder("cmd.exe")\n', encoding="utf-8")
             output = io.StringIO()
             with contextlib.redirect_stdout(output):
                 result = audit_main([str(root), "--format", "json"])
@@ -59,6 +59,32 @@ class TestPortAudit(unittest.TestCase):
         report = json.loads(output.getvalue())
         self.assertFalse(report["complete_analysis"])
         self.assertEqual("Windows shell command", report["findings"][0]["category"])
+        self.assertEqual(1, report["summary"]["finding_count"])
+        self.assertEqual(1, report["summary"]["files_with_findings"])
+        self.assertEqual({"Windows shell command": 1}, report["summary"]["by_category"])
+
+    def test_shell_rule_ignores_platform_names_and_extension_data(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "policy.cs").write_text(
+                'var keys = new[] { "cmd", "powershell", ".exe", ".cmd", ".ps1" };\n',
+                encoding="utf-8",
+            )
+            self.assertEqual([], audit(root))
+
+    def test_shell_rule_detects_process_launches_across_languages(self):
+        cases = {
+            "launch.cs": 'System.Diagnostics.Process.Start("cmd.exe");\n',
+            "launch.kt": 'val p = ProcessBuilder("powershell.exe")\n',
+            "launch.cpp": 'system("reg.exe add HKCU\\\\Software");\n',
+        }
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for name, source in cases.items():
+                (root / name).write_text(source, encoding="utf-8")
+            findings = audit(root)
+        self.assertEqual(3, len(findings))
+        self.assertEqual({"Windows shell command"}, {item.category for item in findings})
 
 
 class TestLinuxDependencies(unittest.TestCase):

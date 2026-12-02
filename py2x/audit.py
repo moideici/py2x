@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 import json
 import re
 import sys
@@ -41,8 +42,10 @@ _RULES = (
         r"\bMicrosoft\.Web\.WebView2\b"),
      "Retarget to a platform-neutral .NET framework and replace Windows-only packages."),
     ("Windows shell command", re.compile(
-        r"(?i)(?:\bcmd(?:\.exe)?\b|\bpowershell(?:\.exe)?\b|"
-        r"\breg(?:\.exe)?\s+(?:add|query|delete)\b)"),
+        r"(?i)(?:\b(?:Process\.Start|ProcessStartInfo|ProcessBuilder)\s*\(\s*|"
+        r"\bFileName\s*=\s*|\b(?:system|popen|execlp?|execv[p]?)\s*\(\s*|"
+        r"\bStart-Process\b[^\r\n]*\b-FilePath\s+)['\"]?"
+        r"(?:cmd|powershell|reg)(?:\.exe)?\b"),
      "Replace shell-specific behavior with a library or an explicit platform adapter; avoid translating commands blindly."),
     ("Windows C/C++ header or API", re.compile(
         r"(?i)#\s*include\s*[<\"]windows\.h[>\"]|"
@@ -96,7 +99,10 @@ def _markdown(findings: list[Finding], root: Path) -> str:
     title = f"# Linux port audit: {root.name}"
     if not findings:
         return title + "\n\nNo known Windows-specific patterns were found. This is not proof of Linux compatibility.\n"
-    rows = [title, "", f"Found {len(findings)} likely Windows-specific reference(s). This heuristic scan is not a compiler or a complete API analysis.", "",
+    counts = Counter(item.category for item in findings)
+    summary = [f"- {category}: {count}" for category, count in sorted(counts.items())]
+    rows = [title, "", f"Found {len(findings)} likely Windows-specific reference(s) in {len({item.path for item in findings})} file(s). This heuristic scan is not a compiler or a complete API analysis.", "",
+            "## Summary", "", *summary, "",
             "| Location | Category | Evidence | Suggested direction |", "|---|---|---|---|"]
     for item in findings:
         location = f"{item.path}:{item.line}"
@@ -118,9 +124,15 @@ def main(argv: list[str] | None = None) -> int:
         print(f"py2x audit: {exc}", file=sys.stderr)
         return 2
     if args.format == "json":
+        counts = Counter(item.category for item in findings)
         report = json.dumps({
             "root": str(root),
             "complete_analysis": False,
+            "summary": {
+                "finding_count": len(findings),
+                "files_with_findings": len({item.path for item in findings}),
+                "by_category": dict(sorted(counts.items())),
+            },
             "findings": [asdict(item) for item in findings],
         }, ensure_ascii=False, indent=2) + "\n"
     else:

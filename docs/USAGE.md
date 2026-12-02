@@ -7,7 +7,7 @@ En plus de la transpilation Python, py2x propose l'inventaire des dépendances W
     python -m py2x audit DOSSIER
     python -m py2x audit DOSSIER --format json -o RAPPORT
 
-L'audit inspecte les fichiers C#, Kotlin, C/C++ et Python connus. Il ne modifie aucun fichier. Les résultats sont des pistes à examiner : cette analyse textuelle peut manquer des usages indirects ou relever un exemple/commentaire qui n'est pas exécuté. Le code de sortie est 2 si le chemin d'entrée est invalide et 0 si l'analyse s'est terminée, même lorsqu'elle trouve des dépendances Windows.
+L'audit inspecte les fichiers C#, Kotlin, C/C++ et Python connus. Le rapport donne un total par catégorie (et, en JSON, le nombre de fichiers touchés) avant le détail des lignes. Il ne modifie aucun fichier. Les résultats sont des pistes à examiner : cette analyse textuelle peut manquer des usages indirects ou relever un exemple/commentaire qui n'est pas exécuté. Le code de sortie est 2 si le chemin d'entrée est invalide et 0 si l'analyse s'est terminée, même lorsqu'elle trouve des dépendances Windows.
 
 La commande `py2x deps FICHIER.py --to cpp` (ou `--to kotlin`) produit un inventaire de la chaîne d'outils Linux et des imports Python, avec les paquets Arch Linux/Omarchy et la commande `pacman` correspondante. Le format JSON peut être enregistré avec `-o`. Si le sous-ensemble py2x refuse le programme, le rapport inclut le diagnostic et la commande sort avec le code 1. Les dépendances tierces sont laissées indéterminées tant qu'une bibliothèque source n'a pas d'équivalence py2x.
 

@@ -65,6 +65,12 @@ Une traduction sûre préservera d'abord le langage source et remplacera les app
 
 Pour Nemo PC, commencer par l'audit et la migration du cœur métier .NET portable. L'interface WPF et le service élevé de blocage nécessitent une conception Linux distincte.
 
+### Vérification sur Nemo PC
+
+Un audit de `moideici/nemo-pc` (`src/`, commit `b00b8f4`) a relevé 205 références probables : 90 UI Windows, 75 interop Win32, 15 cibles/dépendances Windows, 9 références au Registre, 6 usages d'identité Windows, 8 appels `Sleep` et 2 lancements de PowerShell. Le résultat est heuristique; les huit appels `Sleep` sont dans les sources WPF/WinForms et ne sont donc pas une migration suffisante pour l'application.
+
+Le même audit n'a relevé aucune règle Windows connue dans `NemoPc.Core`. Son [projet cible `net9.0`](https://github.com/moideici/nemo-pc/blob/b00b8f4/src/NemoPc.Core/NemoPc.Core.csproj), tandis que l'application et le helper ciblent `net9.0-windows`. Sur ce snapshot, `dotnet test -c Release` passe avec 1697 tests réussis. C'est un signal concret pour réutiliser/tester le cœur métier dans [le projet Nemo Linux](https://github.com/moideici/nemo-linux/blob/a2a0226/docs/PORTING_PLAN.md), et concevoir séparément l'interface et les services de session Linux. Le migrateur py2x ne doit pas tenter de convertir WPF ou le helper élevé par renommage d'API.
+
 ## Limites de la tranche actuelle
 
 - L'audit ne transforme pas le code.
