@@ -54,6 +54,8 @@ _RULES = (
      "Replace Win32 calls with a portable library or a Linux backend; UI and system calls need semantic review."),
     ("Win32 sleep (migration rule available)", re.compile(r"\bSleep\s*\(\s*[0-9]+\s*\)\s*;"),
      "For a standalone C++ Sleep(integer-literal) statement, run `py2x migrate SOURCE.cpp --to linux`; other forms need manual review."),
+    ("Win32 process id (migration rule available)", re.compile(r"\bGetCurrentProcessId\s*\("),
+     "For a C++ assignment to auto or std::uint32_t, run `py2x migrate SOURCE.cpp --to linux`; other expression forms need manual review."),
 )
 
 _SOURCE_SUFFIXES = {".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".hxx",

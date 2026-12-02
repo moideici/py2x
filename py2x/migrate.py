@@ -29,6 +29,14 @@ _SLEEP_STATEMENT = re.compile(
     r"(?P<tail>[ \t]*(?://[^\r\n]*)?)(?P<eol>\r?)$",
     re.MULTILINE,
 )
+_CURRENT_PID_CALL = re.compile(r"\bGetCurrentProcessId[ \t]*\(")
+_CURRENT_PID_STATEMENT = re.compile(
+    r"^(?P<indent>[ \t]*)(?P<decl>(?:(?:const[ \t]+)?(?:auto|std::uint32_t)"
+    r"[ \t]+[A-Za-z_][A-Za-z0-9_]*[ \t]*=[ \t]*))"
+    r"GetCurrentProcessId[ \t]*\([ \t]*\)[ \t]*;"
+    r"(?P<tail>[ \t]*(?://[^\r\n]*)?)(?P<eol>\r?)$",
+    re.MULTILINE,
+)
 _OTHER_WIN32 = re.compile(
     r"\b(?:DWORD|BOOL|BYTE|WORD|HANDLE|HWND|HMODULE|HINSTANCE|HKEY|WPARAM|LPARAM|HRESULT|"
     r"WINAPI|_WIN32|WIN32_LEAN_AND_MEAN|CRITICAL_SECTION|SYSTEMTIME|OVERLAPPED|"
@@ -38,18 +46,17 @@ _OTHER_WIN32 = re.compile(
 
 
 def migrate_cpp(source: str) -> Migration:
-    """Port the standalone Win32 Sleep(milliseconds) idiom to standard C++20.
+    """Port selected Win32 calls to Linux APIs using strict statement forms.
 
-    This rule intentionally accepts only decimal literal arguments on their own
-    statement. Expressions, aliases, and other Win32 APIs need semantic analysis.
+    Supported forms are Sleep(decimal-literal) as a standalone statement and
+    assignment of GetCurrentProcessId() to auto/std::uint32_t. Other expressions,
+    aliases, and Win32 APIs need semantic analysis and are refused.
     """
     includes = list(_WINDOWS_INCLUDE.finditer(source))
     if len(includes) != 1:
         raise MigrationUnsupported("attend exactement un #include <windows.h> associé à Sleep")
     calls = list(_SLEEP_CALL.finditer(source))
     statements = list(_SLEEP_STATEMENT.finditer(source))
-    if not calls:
-        raise MigrationUnsupported("aucun appel Sleep(milliseconds) à migrer")
     if len(calls) != len(statements):
         raise MigrationUnsupported(
             "Sleep doit être une instruction autonome avec un littéral décimal; expressions et appels imbriqués sont refusés"
@@ -59,7 +66,17 @@ def migrate_cpp(source: str) -> Migration:
         raise MigrationUnsupported("la valeur décimale dépasse le DWORD 32 bits de Sleep")
     if any(value == 0xFFFFFFFF for value in values):
         raise MigrationUnsupported("Sleep(4294967295) vaut INFINITE sous Windows et ne peut pas devenir une attente finie")
-    if _OTHER_WIN32.search(source):
+
+    pid_calls = list(_CURRENT_PID_CALL.finditer(source))
+    pid_statements = list(_CURRENT_PID_STATEMENT.finditer(source))
+    if len(pid_calls) != len(pid_statements):
+        raise MigrationUnsupported(
+            "GetCurrentProcessId() doit initialiser seul une variable auto ou std::uint32_t"
+        )
+    if not calls and not pid_calls:
+        raise MigrationUnsupported("aucune API Win32 prise en charge à migrer")
+    without_migrated_pid = _CURRENT_PID_CALL.sub("", source)
+    if _OTHER_WIN32.search(without_migrated_pid):
         raise MigrationUnsupported("d'autres symboles Win32 sont présents; aucune réécriture partielle n'a été appliquée")
 
     def replace(match: re.Match[str]) -> str:
@@ -68,16 +85,31 @@ def migrate_cpp(source: str) -> Migration:
         return (f"{match['indent']}std::this_thread::sleep_for("
                 f"std::chrono::milliseconds({match['ms']}));{match['tail']}{match['eol']}")
 
+    def replace_pid(match: re.Match[str]) -> str:
+        return (f"{match['indent']}{match['decl']}"
+                f"static_cast<std::uint32_t>(::getpid());{match['tail']}{match['eol']}")
+
     output = _SLEEP_STATEMENT.sub(replace, source)
+    output = _CURRENT_PID_STATEMENT.sub(replace_pid, output)
     output = _WINDOWS_INCLUDE.sub("", output, count=1)
     newline = "\r\n" if "\r\n" in source else "\n"
-    prefix = f"#include <chrono>{newline}#include <thread>{newline}"
+    headers = []
+    if calls:
+        headers.extend(("#include <chrono>", "#include <thread>"))
+    if pid_calls:
+        headers.extend(("#include <cstdint>", "#include <unistd.h>"))
+    prefix = newline.join(headers) + newline
     # Keep a leading UTF-8 BOM, if present, before the new preprocessor lines.
     if output.startswith("\ufeff"):
         output = "\ufeff" + prefix + output[1:]
     else:
         output = prefix + output
-    return Migration(source, output, ("win32-sleep-to-cpp20",))
+    rules = []
+    if calls:
+        rules.append("win32-sleep-to-cpp20")
+    if pid_calls:
+        rules.append("win32-current-process-id-to-getpid")
+    return Migration(source, output, tuple(rules))
 
 
 def migrate(path: str | Path, target: str) -> Migration:

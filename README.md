@@ -45,7 +45,7 @@ Pour obtenir un premier inventaire des références Windows à examiner dans un 
     python -m py2x audit chemin/du/projet --format json -o port-audit.json
     python -m py2x deps examples/fib.py --to cpp --format json
 
-Cette analyse heuristique repère des API et dépendances Windows connues dans les sources C#, Kotlin et C/C++. Une première règle contrôlée convertit `Sleep(<entier littéral>);` en C++ vers `std::this_thread::sleep_for` (et `Sleep(0)` en `yield`) :
+Cette analyse heuristique repère des API et dépendances Windows connues dans les sources C#, Kotlin et C/C++. Les premières migrations C++ contrôlées portent `Sleep(<entier littéral>);` vers `std::this_thread::sleep_for` (ou `yield` pour `Sleep(0)`) et une affectation `auto pid = GetCurrentProcessId();` vers Linux `getpid()` :
 
     python -m py2x migrate examples/win32_sleep.cpp --to linux -o work/win32_sleep.cpp
 

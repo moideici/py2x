@@ -29,6 +29,9 @@ class TestPortAudit(unittest.TestCase):
             (root / "sleep.cpp").write_text(
                 "#include <windows.h>\nvoid f() {\n    Sleep(1);\n}\n", encoding="utf-8"
             )
+            (root / "process.cpp").write_text(
+                "auto pid = GetCurrentProcessId();\n", encoding="utf-8"
+            )
             findings = audit(root)
         pairs = {(finding.path, finding.line, finding.category) for finding in findings}
         self.assertIn(("app.csproj", 1, "Windows-only .NET target or dependency"), pairs)
@@ -36,6 +39,10 @@ class TestPortAudit(unittest.TestCase):
         self.assertIn(("native.cpp", 2, "Windows C/C++ header or API"), pairs)
         self.assertIn(
             "Win32 sleep (migration rule available)",
+            {finding.category for finding in findings},
+        )
+        self.assertIn(
+            "Win32 process id (migration rule available)",
             {finding.category for finding in findings},
         )
 
@@ -167,6 +174,26 @@ class TestNativeApiMigration(unittest.TestCase):
     def test_other_win32_symbols_are_refused(self):
         source = "#include <windows.h>\nvoid f() {\n    Sleep(10);\n    CloseHandle(handle);\n}\n"
         with self.assertRaisesRegex(MigrationUnsupported, "d'autres symboles Win32"):
+            migrate_cpp(source)
+
+    def test_current_process_id_assignment_maps_to_linux_getpid(self):
+        source = (
+            "#include <windows.h>\n#include <iostream>\n"
+            "int main() {\n    auto pid = GetCurrentProcessId();\n    std::cout << (pid > 0);\n}\n"
+        )
+        result = migrate_cpp(source)
+        self.assertIn("#include <cstdint>\n#include <unistd.h>\n", result.output)
+        self.assertNotIn("windows.h", result.output)
+        self.assertIn("auto pid = static_cast<std::uint32_t>(::getpid());", result.output)
+        self.assertEqual(("win32-current-process-id-to-getpid",), result.rules)
+        typed = migrate_cpp(
+            "#include <windows.h>\nvoid f() {\n    std::uint32_t pid = GetCurrentProcessId();\n}\n"
+        )
+        self.assertIn("std::uint32_t pid = static_cast<std::uint32_t>(::getpid());", typed.output)
+
+    def test_current_process_id_in_arbitrary_expression_is_refused(self):
+        source = "#include <windows.h>\nvoid f() {\n    std::cout << GetCurrentProcessId();\n}\n"
+        with self.assertRaisesRegex(MigrationUnsupported, "initialiser seul une variable"):
             migrate_cpp(source)
 
     def test_crlf_source_keeps_windows_line_endings(self):

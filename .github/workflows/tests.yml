@@ -25,12 +25,12 @@ jobs:
         with:
           python-version: "3.11"
       - run: PY2X_COMPILE=cpp python -m unittest discover -s tests
-      - name: Smoke-test Win32 to Linux C++ migration
+      - name: Smoke-test Win32 API to Linux C++ migrations
         run: |
           python -m py2x migrate examples/win32_sleep.cpp --to linux -o "$RUNNER_TEMP/win32_sleep.cpp"
           g++ -std=c++20 -Wall -Wextra -Werror "$RUNNER_TEMP/win32_sleep.cpp" -o "$RUNNER_TEMP/win32_sleep"
           "$RUNNER_TEMP/win32_sleep" > "$RUNNER_TEMP/actual.txt"
-          printf 'before\nafter\n' > "$RUNNER_TEMP/expected.txt"
+          printf 'before\npid-valid=1\nafter\n' > "$RUNNER_TEMP/expected.txt"
           diff -u "$RUNNER_TEMP/expected.txt" "$RUNNER_TEMP/actual.txt"
 
   compiled-kotlin:
