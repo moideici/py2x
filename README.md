@@ -45,7 +45,11 @@ Pour obtenir un premier inventaire des références Windows à examiner dans un 
     python -m py2x audit chemin/du/projet --format json -o port-audit.json
     python -m py2x deps examples/fib.py --to cpp --format json
 
-Cette analyse heuristique repère des API et dépendances Windows connues dans les sources C#, Kotlin et C/C++. Elle propose une direction de portage, sans modifier les fichiers ni prétendre convertir automatiquement leur comportement.
+Cette analyse heuristique repère des API et dépendances Windows connues dans les sources C#, Kotlin et C/C++. Une première règle contrôlée convertit `Sleep(<entier littéral>);` en C++ vers `std::this_thread::sleep_for` (et `Sleep(0)` en `yield`) :
+
+    python -m py2x migrate examples/win32_sleep.cpp --to linux -o work/win32_sleep.cpp
+
+La migration écrit dans stdout ou dans le fichier de sortie demandé, jamais sur la source. Les autres cas sont refusés tant qu'aucune règle explicite ne sait en préserver le comportement.
 
 ## Documentation
 

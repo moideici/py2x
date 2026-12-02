@@ -40,4 +40,4 @@ Options : `--target {cpp,kotlin}`, `--seeds N` (voir `--help` de chaque fuzzer).
 
 ## Intégration continue
 
-La CI `.github/workflows/tests.yml` exécute les tests rapides et les idiomes, puis compile les exemples et tests en C++ et Kotlin/JVM sur Ubuntu. Le job Kotlin télécharge le compilateur officiel et utilise JDK 21. Les deux jobs compilés comparent leur sortie à Python.
+La CI `.github/workflows/tests.yml` exécute les tests rapides et les idiomes, puis compile les exemples et tests en C++ et Kotlin/JVM sur Ubuntu. Elle compile et exécute aussi l'exemple Win32 `Sleep` après migration Linux, avec des avertissements C++ traités comme erreurs. Le job Kotlin télécharge le compilateur officiel et utilise JDK 21. Les deux jobs compilés comparent leur sortie à Python.

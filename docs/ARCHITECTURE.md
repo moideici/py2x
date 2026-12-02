@@ -69,13 +69,13 @@ Voir [TESTING.md](TESTING.md).
 
 ## Portage de projets vers Linux
 
-Le portage Linux est une fonction distincte de la transpilation Python. La commande py2x audit fournit une première analyse heuristique des références Windows dans les sources C#, Kotlin et C/C++; elle ne réécrit pas le code.
+Le portage Linux est une fonction distincte de la transpilation Python. `py2x audit` inventorie des références Windows heuristiques dans les sources C#, Kotlin et C/C++. `py2x migrate` applique des règles explicites et conservatrices; la première règle porte `Sleep(<entier littéral>);` Win32 en C++ vers C++20 standard.
 
 Les étapes visées sont :
 
 1. Étendre l'inventaire des API natives et dépendances avec des règles par langage, en gardant les résultats liés au fichier et à la ligne.
 2. Ajouter un manifeste de portage qui distingue les dépendances disponibles sous Linux des bibliothèques à remplacer et des usages à réécrire.
-3. Ajouter des adaptateurs de traduction ciblés pour des familles d'API dont le comportement est suffisamment clair; sinon produire une suggestion explicite et conserver le code source inchangé.
+3. Étendre les adaptateurs de traduction ciblés aux familles d'API dont le comportement est suffisamment clair; sinon produire une suggestion explicite et conserver le code source inchangé.
 4. Ajouter des frontends C# (Roslyn), Kotlin et C/C++ (AST compilateur) seulement lorsqu'une migration syntaxique fiable est nécessaire. Ils ne doivent pas être forcés dans l'IR actuelle, qui modélise la sémantique du sous-ensemble Python.
 5. Valider chaque transformation par compilation et tests sur Linux, en plus de conserver la garantie actuelle de fidélité Python pour les cibles C++ et Kotlin.
 

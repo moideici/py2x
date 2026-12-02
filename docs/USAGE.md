@@ -2,7 +2,7 @@
 
 ## Ligne de commande
 
-En plus de la transpilation Python, py2x propose un inventaire initial des dépendances Windows :
+En plus de la transpilation Python, py2x propose l'inventaire des dépendances Windows et une première migration ciblée :
 
     python -m py2x audit DOSSIER
     python -m py2x audit DOSSIER --format json -o RAPPORT
@@ -11,12 +11,15 @@ L'audit inspecte les fichiers C#, Kotlin, C/C++ et Python connus. Il ne modifie 
 
 La commande `py2x deps FICHIER.py --to cpp` (ou `--to kotlin`) produit un inventaire de la chaîne d'outils Linux et des imports Python, avec les paquets Arch Linux/Omarchy et la commande `pacman` correspondante. Le format JSON peut être enregistré avec `-o`. Si le sous-ensemble py2x refuse le programme, le rapport inclut le diagnostic et la commande sort avec le code 1. Les dépendances tierces sont laissées indéterminées tant qu'une bibliothèque source n'a pas d'équivalence py2x.
 
+La commande `py2x migrate FICHIER.cpp --to linux [-o SORTIE.cpp]` convertit le cas Win32 `Sleep(<entier décimal>);` autonome en C++20 standard et remplace `windows.h` par `<chrono>` et `<thread>`. `Sleep(0)` devient `std::this_thread::yield()`; les valeurs de 1 à `4294967294` deviennent une attente en millisecondes. Elle refuse les expressions, valeurs hors DWORD, `INFINITE` (`4294967295`), appels imbriqués et autres symboles Win32 détectés. La source n'est jamais écrasée; stdout est utilisé sans `-o`.
+
 Pour une première intégration des variables d'environnement, os.getenv(name) est supporté et renvoie un type optionnel str | None. La forme avec valeur par défaut et l'accès os.environ ne sont pas encore pris en charge.
 
 ```bash
 python -m py2x FICHIER.py --to {cpp,kotlin} [options]
 python -m py2x FICHIER.py --verify [CIBLES]
 python -m py2x --runtime-only [--package PKG] [-o PyRuntime.kt]
+python -m py2x migrate SOURCE.cpp --to linux [-o SOURCE-portee.cpp]
 ```
 
 Après `pip install .` la commande `py2x` est aussi disponible (`py2x FICHIER.py --to cpp`).

@@ -9,6 +9,7 @@ Toutes les évolutions notables de ce projet. Les versions suivent [SemVer](http
 - Ajouter `py2x deps` avec les paquets Arch/Omarchy et les outils de compilation Linux.
 - Compiler les sorties C++ et Kotlin dans la CI Linux.
 - Documenter les limites et la feuille de route du portage Linux.
+- Ajouter `py2x migrate` avec une première réécriture contrôlée de Win32 `Sleep` en C++ portable.
 
 ## [0.1.0] : première version publique
 
