@@ -25,7 +25,7 @@ _WINDOWS_INCLUDE = re.compile(
 )
 _SLEEP_CALL = re.compile(r"\bSleep\s*\(")
 _SLEEP_STATEMENT = re.compile(
-    r"^(?P<indent>[ \t]*)Sleep[ \t]*\([ \t]*(?P<ms>0|[1-9][0-9]*)[ \t]*\)[ \t]*;"
+    r"^(?P<indent>[ \t]*)Sleep[ \t]*\([ \t]*(?P<ms>INFINITE|0|[1-9][0-9]*)[ \t]*\)[ \t]*;"
     r"(?P<tail>[ \t]*(?://[^\r\n]*)?)(?P<eol>\r?)$",
     re.MULTILINE,
 )
@@ -61,11 +61,16 @@ def migrate_cpp(source: str) -> Migration:
         raise MigrationUnsupported(
             "Sleep doit être une instruction autonome avec un littéral décimal; expressions et appels imbriqués sont refusés"
         )
-    values = [int(match["ms"]) for match in statements]
+    infinite = any(match["ms"] in {"INFINITE", "4294967295"} for match in statements)
+    values = [
+        int(match["ms"])
+        for match in statements
+        if match["ms"] not in {"INFINITE", "4294967295"}
+    ]
     if any(value > 0xFFFFFFFF for value in values):
         raise MigrationUnsupported("la valeur décimale dépasse le DWORD 32 bits de Sleep")
-    if any(value == 0xFFFFFFFF for value in values):
-        raise MigrationUnsupported("Sleep(4294967295) vaut INFINITE sous Windows et ne peut pas devenir une attente finie")
+    if infinite and re.search(r"\bpy2x_sleep_forever\b", source):
+        raise MigrationUnsupported("le nom py2x_sleep_forever est déjà utilisé par le code source")
 
     pid_calls = list(_CURRENT_PID_CALL.finditer(source))
     pid_statements = list(_CURRENT_PID_STATEMENT.finditer(source))
@@ -80,6 +85,8 @@ def migrate_cpp(source: str) -> Migration:
         raise MigrationUnsupported("d'autres symboles Win32 sont présents; aucune réécriture partielle n'a été appliquée")
 
     def replace(match: re.Match[str]) -> str:
+        if match["ms"] in {"INFINITE", "4294967295"}:
+            return f"{match['indent']}py2x_sleep_forever();{match['tail']}{match['eol']}"
         if match["ms"] == "0":
             return f"{match['indent']}std::this_thread::yield();{match['tail']}{match['eol']}"
         return (f"{match['indent']}std::this_thread::sleep_for("
@@ -96,6 +103,8 @@ def migrate_cpp(source: str) -> Migration:
     headers = []
     if calls:
         headers.extend(("#include <chrono>", "#include <thread>"))
+    if infinite:
+        headers.extend(("#include <condition_variable>", "#include <mutex>"))
     if pid_calls:
         headers.extend(("#include <cstdint>", "#include <unistd.h>"))
     prefix = newline.join(headers) + newline
@@ -104,6 +113,18 @@ def migrate_cpp(source: str) -> Migration:
         output = "\ufeff" + prefix + output[1:]
     else:
         output = prefix + output
+    if infinite:
+        bom = "\ufeff" if output.startswith("\ufeff") else ""
+        helper = (
+            f"static void py2x_sleep_forever() {{{newline}"
+            f"    static std::mutex mutex;{newline}"
+            f"    static std::condition_variable wake;{newline}"
+            f"    std::unique_lock<std::mutex> lock(mutex);{newline}"
+            f"    wake.wait(lock, [] {{ return false; }});{newline}"
+            f"}}{newline}"
+        )
+        insert_at = len(bom) + len(prefix)
+        output = output[:insert_at] + helper + output[insert_at:]
     rules = []
     if calls:
         rules.append("win32-sleep-to-cpp20")

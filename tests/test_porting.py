@@ -160,9 +160,12 @@ class TestNativeApiMigration(unittest.TestCase):
         source = "#include <windows.h>\nvoid f() {\n    Sleep(4294967296);\n}\n"
         with self.assertRaisesRegex(MigrationUnsupported, "dépasse le DWORD"):
             migrate_cpp(source)
-        source = "#include <windows.h>\nvoid f() {\n    Sleep(4294967295);\n}\n"
-        with self.assertRaisesRegex(MigrationUnsupported, "vaut INFINITE"):
-            migrate_cpp(source)
+        for value in ("INFINITE", "4294967295"):
+            with self.subTest(value=value):
+                source = f"#include <windows.h>\nvoid f() {{\n    Sleep({value});\n}}\n"
+                result = migrate_cpp(source)
+                self.assertIn("py2x_sleep_forever();", result.output)
+                self.assertIn("wake.wait(lock, [] { return false; });", result.output)
 
     def test_leading_zero_and_negative_literals_are_refused(self):
         for value in ("01", "-1"):
